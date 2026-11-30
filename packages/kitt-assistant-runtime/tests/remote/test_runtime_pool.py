@@ -33,3 +33,35 @@ def test_pool_best_fit_and_no_retry_after_provision(monkeypatch):
         with pytest.raises(RuntimeError, match="uncertain"):
             provision_best_worker(rpc, params)
         assert rpc.dispatch.call_count == 2
+
+
+def test_pool_parks_capacity_only_then_provisions_once(monkeypatch):
+    monkeypatch.setenv("KITT_REMOTE_RUNTIME_TOKEN", "x" * 48)
+    image = "example@sha256:" + "a" * 64
+    params = {
+        "conversation_id": "parked", "image": image, "park_seconds": 5,
+        "workers": [{"endpoint": "http://127.0.0.1:7348", "runtime_id": "parked"}],
+        "resources": {"cpu_millis": 1000, "memory_bytes": 256 << 20,
+                      "pids_limit": 32, "gpu_count": 0},
+    }
+    rpc = Mock()
+    rpc.dispatch.side_effect = [{"binding": None}, {"binding": {"state": "RUNNING"}}]
+    ready = {"available": True, "policy": {"image": image, **params["resources"]}}
+    with patch("kitt.remote.runtime_pool.time.sleep"), patch(
+        "kitt.remote.runtime_pool.RemoteRuntimeDriver._request",
+        side_effect=[{"available": False, "state": "BUSY"}, ready],
+    ) as probe:
+        result = provision_best_worker(rpc, params)
+    assert result["worker"]["runtime_id"] == "parked"
+    assert probe.call_count == 2
+    assert rpc.dispatch.call_count == 2
+
+
+def test_pool_rejects_unbounded_parking(monkeypatch):
+    rpc = Mock()
+    rpc.dispatch.return_value = {"binding": None}
+    with pytest.raises(ValueError, match="park_seconds"):
+        provision_best_worker(rpc, {
+            "conversation_id": "conv", "workers": [{}], "park_seconds": 16,
+        })
+    assert rpc.dispatch.call_count == 1

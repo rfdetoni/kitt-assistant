@@ -233,3 +233,46 @@ def test_10_step_migration_and_criu_gate():
                 cutover_routing=lambda s, t: {}, terminate_source=lambda s: {},
                 terminate_target=lambda t: {},
             )
+
+
+def test_migration_quiesces_before_export_and_preserves_target_on_uncertain_cutover():
+    calls = []
+
+    def pause(source):
+        calls.append("pause")
+        return {"state": "PAUSED"}
+
+    def export(source):
+        calls.append("export")
+        return {"digest": "digest", "size": 1}
+
+    def cutover(source, target):
+        calls.append("cutover")
+        raise TimeoutError("routing outcome unknown")
+
+    with pytest.raises(RuntimeError, match="operator_recovery_required"):
+        migrate_worker(
+            source_id="source", target_id="target", workspace_id="ws", mode="warm",
+            export_snapshot=export, import_snapshot=lambda t, sn: {"ok": True},
+            provision_target=lambda t: {"runtime_id": t},
+            health_check=lambda t: {"ok": True},
+            pause_source=pause, resume_target=lambda t: {"state": "RUNNING"},
+            cutover_routing=cutover,
+            terminate_source=lambda s: calls.append("terminate_source"),
+            terminate_target=lambda t: calls.append("terminate_target"),
+        )
+    assert calls == ["pause", "export", "cutover"]
+
+
+def test_live_migration_rejects_unvalidated_criu_backend():
+    callback = Mock()
+    with patch("kitt.remote.migration.shutil.which", return_value="/usr/bin/criu"):
+        with pytest.raises(RuntimeError, match="validated checkpoint/restore backend"):
+            migrate_worker(
+                source_id="source", target_id="target", workspace_id="ws", mode="live",
+                export_snapshot=callback, import_snapshot=callback,
+                provision_target=callback, health_check=callback,
+                pause_source=callback, resume_target=callback, cutover_routing=callback,
+                terminate_source=callback, terminate_target=callback,
+            )
+    callback.assert_not_called()

@@ -15,6 +15,8 @@ _CB_LOCK = threading.Lock()
 _CIRCUIT_BREAKER: dict[tuple[str, str], dict[str, float | int]] = {}
 _CB_THRESHOLD = 3
 _CB_COOLDOWN_SECONDS = 30.0
+_PARK_SLOTS = threading.BoundedSemaphore(2)
+_BUSY = object()
 
 
 def _resources(value):
@@ -30,6 +32,7 @@ def _resources(value):
 def provision_best_worker(rpc, params):
     """Probe at most eight explicitly configured workers, then provision once.
 
+    Optional bounded parking only retries capacity probes, never provision.
     No discovery broadcast, background scheduler, or fallback after dispatch.
     Dedicated worker availability is advisory until provision succeeds.
     """
@@ -39,6 +42,9 @@ def provision_best_worker(rpc, params):
     nodes = params.get("workers")
     if not isinstance(nodes, list) or not 1 <= len(nodes) <= 8:
         raise ValueError("provide 1..8 explicit worker configurations")
+    park_seconds = params.get("park_seconds", 0)
+    if type(park_seconds) is not int or not 0 <= park_seconds <= 15:
+        raise ValueError("park_seconds must be an integer in 0..15")
     requested = _resources(params.get("resources", {}))
     minimum_vram = params["resources"].get("gpu_min_free_bytes", 0)
     if type(minimum_vram) is not int or not 0 <= minimum_vram <= 1024 ** 4 or (minimum_vram and not requested[3]):
@@ -72,9 +78,8 @@ def provision_best_worker(rpc, params):
         seen.add((endpoint, rid))
         configs.append({"endpoint": endpoint, "runtime_id": rid, "token_env": token_env})
     driver = RemoteRuntimeDriver()
-    now = time.monotonic()
-
-    def _probe(indexed):
+    def _probe(indexed, timeout=8):
+        now = time.monotonic()
         index, config = indexed
         key = (config["endpoint"], config["runtime_id"])
         with _CB_LOCK:
@@ -82,11 +87,13 @@ def provision_best_worker(rpc, params):
             if cb and float(cb.get("open_until", 0.0)) > now:
                 return None
         try:
-            report = driver._request(config["runtime_id"], "capacity", {**config, "timeout_seconds": 8})
+            report = driver._request(config["runtime_id"], "capacity", {**config, "timeout_seconds": timeout})
             policy = report.get("policy")
             with _CB_LOCK:
                 _CIRCUIT_BREAKER.pop(key, None)
-            if report.get("available") is not True or not isinstance(policy, dict) or policy.get("image") != image:
+            if report.get("available") is False and report.get("state") == "BUSY":
+                return _BUSY
+            if not isinstance(policy, dict) or policy.get("image") != image:
                 return None
             capacity = _resources(policy)
         except (ValueError, RuntimeError, OSError):
@@ -97,6 +104,12 @@ def provision_best_worker(rpc, params):
                     entry["open_until"] = time.monotonic() + _CB_COOLDOWN_SECONDS
             return None
         if any(have < need for have, need in zip(capacity, requested, strict=True)):
+            return None
+        if requested[3] and gpu_vendor is not None and policy.get("gpu_vendor", "nvidia") != gpu_vendor:
+            return None
+        if report.get("available") is False:
+            return _BUSY
+        if report.get("available") is not True:
             return None
         if requested[3]:
             detected = report.get("gpu_detected_count")
@@ -122,12 +135,36 @@ def provision_best_worker(rpc, params):
         }
         return (score, config, capacity, policy.get("gpu_vendor", "nvidia"), breakdown)
 
-    if len(configs) <= 1:
-        probed = [_probe((0, configs[0]))]
-    else:
-        with ThreadPoolExecutor(max_workers=min(8, len(configs))) as pool:
-            probed = list(pool.map(_probe, enumerate(configs)))
-    candidates = [item for item in probed if item is not None]
+    def probe_all(timeout=8):
+        if len(configs) == 1:
+            return [_probe((0, configs[0]), timeout)]
+        with ThreadPoolExecutor(max_workers=len(configs)) as pool:
+            return list(pool.map(lambda item: _probe(item, timeout), enumerate(configs)))
+
+    def eligible(reports):
+        return [item for item in reports if item is not None and item is not _BUSY]
+
+    probed = probe_all()
+    candidates = eligible(probed)
+    if not candidates and park_seconds and _BUSY in probed:
+        if not _PARK_SLOTS.acquire(blocking=False):
+            raise RuntimeError("worker parking capacity exhausted")
+        try:
+            deadline = time.monotonic() + park_seconds
+            while not candidates and _BUSY in probed:
+                remaining = deadline - time.monotonic()
+                if remaining <= 1:
+                    break
+                time.sleep(min(0.5, remaining - 1))
+                remaining = deadline - time.monotonic()
+                if remaining < 1:
+                    break
+                probed = probe_all(min(8, remaining))
+                if time.monotonic() >= deadline:
+                    break
+                candidates = eligible(probed)
+        finally:
+            _PARK_SLOTS.release()
     if not candidates:
         raise RuntimeError("no available permitted worker meets requested resources")
     _, selected, capacity, selected_vendor, breakdown = min(candidates, key=lambda item: item[0])

@@ -109,3 +109,21 @@ negotiation. Request wire/decoded limits remain 64 KiB at the worker;
 response limits remain 1 MiB. Unknown-size, truncated, concatenated and
 oversized frames are rejected. There is no retry after a failed request.
 Content-addressed blobs continue to use identity streaming.
+
+
+## Substrate-inspired bounded activation and migration safety
+
+The local operator's `computer.auto_provision` accepts optional integer
+`park_seconds` (0..15, default 0). After the initial capacity probe, only
+temporary saturation may trigger another capacity probe. Two calls may park
+concurrently; there is no durable queue, background process or retry of
+provision, and the worker's reservation remains authoritative. The time budget
+limits further probes, not the duration of network I/O or provisioning.
+
+Workspace migration must confirm the source is paused before exporting the
+authoritative snapshot. A warm request still uses filesystem state, not
+process RAM. Live migration remains disabled even if CRIU is installed until a
+real checkpoint/restore backend is validated. Once routing cutover has been
+attempted, an ambiguous result requires operator recovery rather than target
+termination. The helper alone does not establish a distributed migration
+transaction or a VM-grade security boundary.

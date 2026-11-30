@@ -1,4 +1,4 @@
-"""Transactional 10-step worker migration orchestration (cold, warm, and live-gated)."""
+"""Conservative workspace migration orchestration; no live RAM restore."""
 from __future__ import annotations
 
 import shutil
@@ -40,29 +40,29 @@ def migrate_worker(
         ok, reason = live_migration_supported()
         if not ok:
             raise RuntimeError(reason)
+        raise RuntimeError("live migration requires a validated checkpoint/restore backend; CRIU presence alone is insufficient")
 
     op_id = f"mig-{uuid.uuid4().hex[:12]}"
     steps: list[dict[str, Any]] = []
     target_provisioned = False
-    cutover_done = False
+    cutover_started = False
 
     def record(step: str, detail: dict[str, Any] | None = None) -> None:
         steps.append({"step": step, "at": time.time(), "detail": detail or {}})
 
     try:
         record("1.preflight", {"mode": mode, "source_id": source_id, "target_id": target_id})
-        if mode == "cold":
-            record("2.quiesce_source", pause_source(source_id))
-        else:
-            record("2.precopy_prepare", {"mode": mode})
+        paused = pause_source(source_id)
+        if paused.get("state") != "PAUSED":
+            raise RuntimeError("source pause was not confirmed")
+        record("2.quiesce_source", paused)
 
+        # The current worker exporter requires a stopped runtime. A warm
+        # request can reuse cached filesystem chunks, but cannot claim RAM
+        # preservation or export mutable state before quiescence.
         snap = export_snapshot(source_id)
         record("3.export_snapshot", {"digest": snap.get("digest"), "size": snap.get("size")})
-
-        if mode in {"warm", "live"}:
-            record("4.quiesce_source", pause_source(source_id))
-        else:
-            record("4.quiesce_confirmed", {"state": "PAUSED"})
+        record("4.quiesce_confirmed", {"state": "PAUSED"})
 
         imported = import_snapshot(target_id, snap)
         record("5.import_snapshot", imported)
@@ -72,15 +72,19 @@ def migrate_worker(
         record("6.provision_target", prov)
 
         health = health_check(target_id)
-        if not health.get("ok", True):
+        if health.get("ok") is not True:
             raise RuntimeError(f"target health check failed: {health}")
         record("7.health_verify", health)
 
         resumed = resume_target(target_id)
         record("8.resume_target", resumed)
 
+        # Once a cutover is attempted, an exception cannot prove that
+        # routing did not change. Never destroy a possibly active target.
+        cutover_started = True
         routed = cutover_routing(source_id, target_id)
-        cutover_done = True
+        if routed.get("active") != target_id:
+            raise RuntimeError("target routing was not confirmed")
         record("9.cutover_routing", routed)
 
         cleaned = terminate_source(source_id)
@@ -96,7 +100,9 @@ def migrate_worker(
         }
     except Exception as exc:
         rollback_detail: dict[str, Any] = {"attempted": False}
-        if target_provisioned and not cutover_done:
+        if cutover_started:
+            rollback_detail["operator_recovery_required"] = True
+        if target_provisioned and not cutover_started:
             rollback_detail["attempted"] = True
             try:
                 rollback_detail["target_cleanup"] = terminate_target(target_id)
