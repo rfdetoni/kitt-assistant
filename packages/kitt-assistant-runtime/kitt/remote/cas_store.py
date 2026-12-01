@@ -73,36 +73,29 @@ def cdc_chunk_stream(
     mask = max(1, (1 << (avg_size.bit_length() - 1)) - 1)
     buf = bytearray()
     h = 0
-    read_size = 64 * 1024
+    scan = min_size - 1
     while True:
-        chunk = stream.read(read_size)
+        chunk = stream.read(64 * 1024)
         if not chunk:
             break
         buf.extend(chunk)
-        pos = 0
-        limit = len(buf)
-        while pos < limit:
-            remaining = limit - pos
-            if remaining < min_size:
-                break
-            end_scan = min(limit, pos + max_size)
+        while len(buf) >= min_size:
+            limit = min(len(buf), max_size)
             cut = None
-            i = pos + min_size
-            while i < end_scan:
-                h = ((h << 1) + _GEAR[buf[i]]) & 0xFFFFFFFF
+            while scan < limit:
+                h = ((h << 1) + _GEAR[buf[scan]]) & 0xFFFFFFFF
+                scan += 1
                 if (h & mask) == 0:
-                    cut = i + 1
+                    cut = scan
                     break
-                i += 1
-            if cut is None and remaining >= max_size:
-                cut = pos + max_size
+            if cut is None and len(buf) >= max_size:
+                cut = max_size
             if cut is None:
                 break
-            yield bytes(buf[pos:cut])
-            pos = cut
+            yield bytes(buf[:cut])
+            del buf[:cut]
             h = 0
-        if pos:
-            del buf[:pos]
+            scan = min_size - 1
     if buf:
         yield bytes(buf)
 
@@ -160,12 +153,11 @@ class WorkspaceCasStore:
             try:
                 data = {"version": 1, "workspaces": {}}
                 if self._refs_path.exists():
-                    try:
-                        loaded = json.loads(self._refs_path.read_text(encoding="utf-8"))
-                        if isinstance(loaded, dict) and isinstance(loaded.get("workspaces"), dict):
-                            data = loaded
-                    except (OSError, json.JSONDecodeError):
-                        pass
+                    loaded = json.loads(self._refs_path.read_text(encoding="utf-8"))
+                    if (not isinstance(loaded, dict) or loaded.get("version") != 1
+                            or not isinstance(loaded.get("workspaces"), dict)):
+                        raise ValueError("invalid CAS reference ledger; operator recovery required")
+                    data = loaded
                 res, dirty = fn(data)
                 if dirty:
                     tmp = self._refs_path.with_name(f".refs.{os.getpid()}.tmp")

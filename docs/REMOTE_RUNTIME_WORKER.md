@@ -153,3 +153,16 @@ requires `sandbox_class: kata` to select only matching workers. Neither
 Kata installation, hardware virtualization availability, the selected
 hypervisor, nor VM-grade attestation is inferred from a runtime name.
 No live snapshots are advertised by this adapter.
+
+
+## Incremental snapshot integrity
+
+The internal v2 snapshot helpers validate the complete workspace-scoped
+manifest, file/chunk sizes and hashes in a private staging directory before
+replacing the destination. A failed validation leaves existing data intact.
+They require exclusive operator access to a quiescent workspace and CAS.
+An interrupted directory swap can leave a sibling restore-backup directory;
+do not retry until the operator reconciles it. This does not change the
+current HTTP v1 snapshot endpoints or enable cross-tenant worker reuse.
+CDC scan state is maintained across input reads; invalid CAS reference
+ledgers stop GC instead of treating all blobs as unreferenced.
