@@ -47,10 +47,10 @@ def provision_best_worker(rpc, params):
         raise ValueError("park_seconds must be an integer in 0..15")
     requested = _resources(params.get("resources", {}))
     sandbox_class = params.get("sandbox_class")
-    if sandbox_class is not None and sandbox_class not in ("container", "gvisor"):
+    if sandbox_class is not None and sandbox_class not in ("container", "gvisor", "kata"):
         raise ValueError("invalid requested sandbox class")
-    if sandbox_class == "gvisor" and requested[3]:
-        raise ValueError("gVisor worker does not support GPU requests")
+    if sandbox_class in ("gvisor", "kata") and requested[3]:
+        raise ValueError("strong sandbox worker does not support GPU requests")
     minimum_vram = params["resources"].get("gpu_min_free_bytes", 0)
     if type(minimum_vram) is not int or not 0 <= minimum_vram <= 1024 ** 4 or (minimum_vram and not requested[3]):
         raise ValueError("invalid minimum per-GPU VRAM")

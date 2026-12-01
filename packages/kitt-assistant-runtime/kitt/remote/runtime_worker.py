@@ -265,13 +265,15 @@ class WorkerDriver(ContainerCliRuntimeDriver):
             config["image"], "infinity",
         ]
         sandbox = config.get("sandbox_class", "container")
-        if sandbox not in {"container", "gvisor"}:
+        sandbox_runtimes = {"container": None, "gvisor": "runsc", "kata": "kata"}
+        if sandbox not in sandbox_runtimes:
             raise ValueError("unknown sandbox class")
-        if sandbox == "gvisor":
+        sandbox_runtime = sandbox_runtimes[sandbox]
+        if sandbox_runtime is not None:
             if self.backend != RuntimeBackend.DOCKER or config.get("gpu_count", 0):
-                raise ValueError("gVisor requires Docker and a CPU-only worker")
+                raise ValueError("strong sandbox requires Docker and a CPU-only worker")
             # The runtime registration is operator-managed; never fall back.
-            argv[3:3] = ["--runtime", "runsc"]
+            argv[3:3] = ["--runtime", sandbox_runtime]
         for alias, source in _readonly_mounts(config):
             if alias.lower() == "cache":
                 raise ValueError("cache mount alias is reserved")
@@ -314,16 +316,16 @@ class WorkerDriver(ContainerCliRuntimeDriver):
                     raise RuntimeError("GPU container provision failed before creation; leases rolled back")
                 self.leases.mark_state(runtime_id, "INDETERMINATE", uuids=list(devices), reason="provision status indeterminate")
                 raise RuntimeOutcomeUnknown("GPU container provision failed; leases retained")
-            if sandbox == "gvisor":
-                raise RuntimeOutcomeUnknown("gVisor provision failed; inspect container before recovery")
+            if sandbox_runtime is not None:
+                raise RuntimeOutcomeUnknown(f"{sandbox} provision failed; inspect container before recovery")
             raise RuntimeError("container provision failed")
-        if sandbox == "gvisor":
+        if sandbox_runtime is not None:
             observed = _run_host([self.binary, "inspect", "--format",
                                   "{{.HostConfig.Runtime}}", runtime_id],
                                  cwd=self.root, timeout=10)
             if (not observed.get("success") or observed.get("truncated")
-                    or observed.get("stdout", "").strip() != "runsc"):
-                raise RuntimeOutcomeUnknown("gVisor runtime verification failed; operator recovery required")
+                    or observed.get("stdout", "").strip() != sandbox_runtime):
+                raise RuntimeOutcomeUnknown(f"{sandbox} runtime verification failed; operator recovery required")
         if devices:
             cid = str(result.get("stdout", "")).strip() or None
             self.leases.mark_active(runtime_id, list(devices), container_id=cid, lease_containers=lease_containers)
@@ -337,10 +339,10 @@ class Worker:
             raise ValueError("invalid worker runtime ID")
         if engine not in {"docker", "podman"}:
             raise ValueError("unsupported worker engine")
-        if sandbox_class not in {"container", "gvisor"}:
+        if sandbox_class not in {"container", "gvisor", "kata"}:
             raise ValueError("unknown sandbox class")
-        if sandbox_class == "gvisor" and (engine != "docker" or gpu_count):
-            raise ValueError("gVisor requires Docker and a CPU-only worker")
+        if sandbox_class != "container" and (engine != "docker" or gpu_count):
+            raise ValueError("strong sandbox requires Docker and a CPU-only worker")
         if not re.fullmatch(r"[^\s,]+@sha256:[0-9a-f]{64}", image) or image.startswith("-"):
             raise ValueError("worker image must be pinned by SHA-256 digest")
         if not 10 <= cpu_millis <= 256000 or not 16 * 1024 * 1024 <= memory_bytes <= 1024 ** 4:
@@ -879,7 +881,7 @@ def main():
     parser.add_argument("--runtime-id", required=True)
     parser.add_argument("--image", required=True)
     parser.add_argument("--engine", choices=["docker", "podman"], default="docker")
-    parser.add_argument("--sandbox-class", choices=["container", "gvisor"], default="container")
+    parser.add_argument("--sandbox-class", choices=["container", "gvisor", "kata"], default="container")
     parser.add_argument("--cpu-millis", type=int, default=1000)
     parser.add_argument("--memory-bytes", type=int, default=256 * 1024 * 1024)
     parser.add_argument("--pids-limit", type=int, default=64)

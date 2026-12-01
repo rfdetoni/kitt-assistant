@@ -144,3 +144,12 @@ on the operator's auto-provision request to exclude plain or legacy workers;
 the selected class is carried to provision and cannot override worker policy.
 The existing default remains container isolation. Physical gVisor and
 kernel-compatibility validation is required on the target host.
+
+
+Kata Containers may likewise be selected using `--sandbox-class kata` with
+a trusted operator-managed Docker runtime registered as `kata`. Requests
+explicitly select that runtime and inspect its recorded name. Auto-provision
+requires `sandbox_class: kata` to select only matching workers. Neither
+Kata installation, hardware virtualization availability, the selected
+hypervisor, nor VM-grade attestation is inferred from a runtime name.
+No live snapshots are advertised by this adapter.

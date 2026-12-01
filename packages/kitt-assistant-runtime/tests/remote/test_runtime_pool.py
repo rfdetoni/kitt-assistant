@@ -67,13 +67,14 @@ def test_pool_rejects_unbounded_parking(monkeypatch):
     assert rpc.dispatch.call_count == 1
 
 
-def test_pool_never_downgrades_required_sandbox(monkeypatch):
+@pytest.mark.parametrize("sandbox", ["gvisor", "kata"])
+def test_pool_never_downgrades_required_sandbox(monkeypatch, sandbox):
     monkeypatch.setenv("KITT_REMOTE_RUNTIME_TOKEN", "x" * 48)
     image = "example@sha256:" + "a" * 64
     resources = {"cpu_millis": 1000, "memory_bytes": 256 << 20,
                  "pids_limit": 32, "gpu_count": 0}
     params = {
-        "conversation_id": "isolated", "image": image, "sandbox_class": "gvisor",
+        "conversation_id": "isolated", "image": image, "sandbox_class": sandbox,
         "workers": [{"endpoint": "http://127.0.0.1:7348", "runtime_id": "plain"}],
         "resources": resources,
     }
@@ -84,7 +85,7 @@ def test_pool_never_downgrades_required_sandbox(monkeypatch):
         with pytest.raises(RuntimeError, match="no available permitted worker"):
             provision_best_worker(rpc, params)
     assert rpc.dispatch.call_count == 1
-    report["policy"]["sandbox_class"] = "gvisor"
+    report["policy"]["sandbox_class"] = sandbox
     with patch("kitt.remote.runtime_pool.RemoteRuntimeDriver._request", return_value=report):
         provision_best_worker(rpc, params)
-    assert rpc.dispatch.call_args.args[1]["config"]["sandbox_class"] == "gvisor"
+    assert rpc.dispatch.call_args.args[1]["config"]["sandbox_class"] == sandbox
