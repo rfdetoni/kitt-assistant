@@ -240,3 +240,39 @@ def test_drm_gpu_mapping_change_blocks_resume(tmp_path):
     ]), patch.object(driver, "_owned_lease_ids"):
         with pytest.raises(RuntimeError, match="mapping changed"):
             driver.resume("worker-a", config)
+
+
+def test_gvisor_worker_is_operator_pinned_and_verified(tmp_path):
+    from kitt.runtime.conversation_runtime import RuntimeOutcomeUnknown
+    image = "example@sha256:" + "a" * 64
+    with patch("kitt.remote.runtime_worker.shutil.which", return_value="/bin/docker"):
+        worker = Worker(tmp_path, "isolated", image=image, sandbox_class="gvisor")
+    try:
+        with pytest.raises(PermissionError, match="sandbox class"):
+            worker.dispatch("provision", {"config": {"sandbox_class": "container"}})
+        with patch("kitt.remote.runtime_worker._run_host", side_effect=[
+            {"success": True}, {"success": True, "stdout": "runsc\n"},
+        ]) as run:
+            worker.driver.provision(worker.policy)
+        argv = run.call_args_list[0].args[0]
+        assert argv[argv.index("--runtime") + 1] == "runsc"
+        assert argv[argv.index("--network") + 1] == "none"
+        assert run.call_count == 2
+        with patch("kitt.remote.runtime_worker._run_host", side_effect=[
+            {"success": True}, {"success": True, "stdout": "runc\n"},
+        ]):
+            with pytest.raises(RuntimeOutcomeUnknown, match="verification failed"):
+                worker.driver.provision(worker.policy)
+        with patch("kitt.remote.runtime_worker._run_host", return_value={"success": False}) as run:
+            with pytest.raises(RuntimeOutcomeUnknown, match="gVisor provision failed"):
+                worker.driver.provision(worker.policy)
+            assert run.call_count == 1
+    finally:
+        worker.db.close()
+
+
+def test_gvisor_rejects_unsupported_engine_and_gpu(tmp_path):
+    image = "example@sha256:" + "a" * 64
+    for kwargs in ({"engine": "podman"}, {"gpu_count": 1}):
+        with pytest.raises(ValueError, match="CPU-only"):
+            Worker(tmp_path, "isolated", image=image, sandbox_class="gvisor", **kwargs)

@@ -12,7 +12,7 @@ VALID_MODES = frozenset({"cold", "warm", "live"})
 def live_migration_supported() -> tuple[bool, str]:
     if shutil.which("criu") is None:
         return False, "CRIU binary not installed on host; live checkpoint/restore unavailable"
-    return True, "CRIU binary present (requires privileged container runtime support)"
+    return False, "live migration requires a validated checkpoint/restore backend; CRIU presence alone is insufficient"
 
 
 def migrate_worker(
@@ -40,7 +40,6 @@ def migrate_worker(
         ok, reason = live_migration_supported()
         if not ok:
             raise RuntimeError(reason)
-        raise RuntimeError("live migration requires a validated checkpoint/restore backend; CRIU presence alone is insufficient")
 
     op_id = f"mig-{uuid.uuid4().hex[:12]}"
     steps: list[dict[str, Any]] = []

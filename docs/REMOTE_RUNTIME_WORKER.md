@@ -127,3 +127,20 @@ real checkpoint/restore backend is validated. Once routing cutover has been
 attempted, an ambiguous result requires operator recovery rather than target
 termination. The helper alone does not establish a distributed migration
 transaction or a VM-grade security boundary.
+
+
+## Optional stronger CPU-only sandbox
+
+An operator with a Linux Docker daemon and an independently installed and
+verified gVisor runtime registered as `runsc` can start a dedicated worker
+with `--sandbox-class gvisor`. Provision explicitly requests `--runtime runsc`
+and checks the runtime recorded by Docker after creation. Failure is
+indeterminate and requires operator recovery; it never retries with runc.
+This is not installation or attestation of gVisor. GPU and Podman workers
+cannot select this class. No network or other isolation policy is relaxed.
+
+The worker reports its sandbox class in capacity. Set `sandbox_class: gvisor`
+on the operator's auto-provision request to exclude plain or legacy workers;
+the selected class is carried to provision and cannot override worker policy.
+The existing default remains container isolation. Physical gVisor and
+kernel-compatibility validation is required on the target host.

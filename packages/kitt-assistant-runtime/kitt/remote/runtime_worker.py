@@ -264,6 +264,14 @@ class WorkerDriver(ContainerCliRuntimeDriver):
             "-w", "/workspace", "--entrypoint", "sleep",
             config["image"], "infinity",
         ]
+        sandbox = config.get("sandbox_class", "container")
+        if sandbox not in {"container", "gvisor"}:
+            raise ValueError("unknown sandbox class")
+        if sandbox == "gvisor":
+            if self.backend != RuntimeBackend.DOCKER or config.get("gpu_count", 0):
+                raise ValueError("gVisor requires Docker and a CPU-only worker")
+            # The runtime registration is operator-managed; never fall back.
+            argv[3:3] = ["--runtime", "runsc"]
         for alias, source in _readonly_mounts(config):
             if alias.lower() == "cache":
                 raise ValueError("cache mount alias is reserved")
@@ -306,7 +314,16 @@ class WorkerDriver(ContainerCliRuntimeDriver):
                     raise RuntimeError("GPU container provision failed before creation; leases rolled back")
                 self.leases.mark_state(runtime_id, "INDETERMINATE", uuids=list(devices), reason="provision status indeterminate")
                 raise RuntimeOutcomeUnknown("GPU container provision failed; leases retained")
+            if sandbox == "gvisor":
+                raise RuntimeOutcomeUnknown("gVisor provision failed; inspect container before recovery")
             raise RuntimeError("container provision failed")
+        if sandbox == "gvisor":
+            observed = _run_host([self.binary, "inspect", "--format",
+                                  "{{.HostConfig.Runtime}}", runtime_id],
+                                 cwd=self.root, timeout=10)
+            if (not observed.get("success") or observed.get("truncated")
+                    or observed.get("stdout", "").strip() != "runsc"):
+                raise RuntimeOutcomeUnknown("gVisor runtime verification failed; operator recovery required")
         if devices:
             cid = str(result.get("stdout", "")).strip() or None
             self.leases.mark_active(runtime_id, list(devices), container_id=cid, lease_containers=lease_containers)
@@ -315,11 +332,15 @@ class WorkerDriver(ContainerCliRuntimeDriver):
 
 class Worker:
     def __init__(self, root, runtime_id, *, image, engine="docker",
-                 cpu_millis=1000, memory_bytes=256 * 1024 * 1024, pids_limit=64, gpu_count=0, gpu_min_free_bytes=0, gpu_vendor="nvidia", mount_manifest=None):
+                 cpu_millis=1000, memory_bytes=256 * 1024 * 1024, pids_limit=64, gpu_count=0, gpu_min_free_bytes=0, gpu_vendor="nvidia", mount_manifest=None, sandbox_class="container"):
         if not _ID.fullmatch(runtime_id):
             raise ValueError("invalid worker runtime ID")
         if engine not in {"docker", "podman"}:
             raise ValueError("unsupported worker engine")
+        if sandbox_class not in {"container", "gvisor"}:
+            raise ValueError("unknown sandbox class")
+        if sandbox_class == "gvisor" and (engine != "docker" or gpu_count):
+            raise ValueError("gVisor requires Docker and a CPU-only worker")
         if not re.fullmatch(r"[^\s,]+@sha256:[0-9a-f]{64}", image) or image.startswith("-"):
             raise ValueError("worker image must be pinned by SHA-256 digest")
         if not 10 <= cpu_millis <= 256000 or not 16 * 1024 * 1024 <= memory_bytes <= 1024 ** 4:
@@ -374,6 +395,7 @@ class Worker:
             "image": image, "cpu_millis": cpu_millis, "memory_bytes": memory_bytes,
             "pids_limit": pids_limit, "gpu_count": gpu_count,
             "gpu_min_free_bytes": gpu_min_free_bytes, "gpu_vendor": gpu_vendor, "network_disabled": True,
+            "sandbox_class": sandbox_class,
             "hibernate_on_pause": True, "auto_resume": True, "timeout_seconds": 120,
             **({"readonly_mounts": mounts} if mounts else {}),
         }
@@ -425,7 +447,7 @@ class Worker:
             operation = self.manager.operation_status()
             available, cpu, memory, devices = self._admission()
             policy = {key: self.policy[key] for key in (
-                "image", "cpu_millis", "memory_bytes", "pids_limit", "gpu_count", "gpu_vendor",
+                "image", "cpu_millis", "memory_bytes", "pids_limit", "gpu_count", "gpu_vendor", "sandbox_class",
             )}
             return {
                 "available": binding is None and not operation.get("active")
@@ -501,6 +523,8 @@ class Worker:
                 requested = payload.get("config", {})
                 if not isinstance(requested, dict):
                     raise ValueError("invalid provision config")
+                if requested.get("sandbox_class", self.policy["sandbox_class"]) != self.policy["sandbox_class"]:
+                    raise PermissionError("sandbox class not authorized by worker")
                 if requested.get("image", self.policy["image"]) != self.policy["image"]:
                     raise PermissionError("image not authorized by worker")
                 if requested.get("gpu_vendor", self.policy["gpu_vendor"]) != self.policy["gpu_vendor"]:
@@ -855,6 +879,7 @@ def main():
     parser.add_argument("--runtime-id", required=True)
     parser.add_argument("--image", required=True)
     parser.add_argument("--engine", choices=["docker", "podman"], default="docker")
+    parser.add_argument("--sandbox-class", choices=["container", "gvisor"], default="container")
     parser.add_argument("--cpu-millis", type=int, default=1000)
     parser.add_argument("--memory-bytes", type=int, default=256 * 1024 * 1024)
     parser.add_argument("--pids-limit", type=int, default=64)
@@ -881,7 +906,7 @@ def main():
                     cpu_millis=args.cpu_millis, memory_bytes=args.memory_bytes,
                     pids_limit=args.pids_limit, gpu_count=args.gpu_count,
                     gpu_min_free_bytes=args.gpu_min_free_bytes, gpu_vendor=args.gpu_vendor,
-                    mount_manifest=args.mount_manifest)
+                    mount_manifest=args.mount_manifest, sandbox_class=args.sandbox_class)
     try:
         with RuntimeHTTPServer((str(host), args.port), worker, token) as server:
             if args.tls_cert:

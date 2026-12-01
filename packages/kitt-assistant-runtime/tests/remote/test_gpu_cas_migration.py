@@ -267,6 +267,7 @@ def test_migration_quiesces_before_export_and_preserves_target_on_uncertain_cuto
 def test_live_migration_rejects_unvalidated_criu_backend():
     callback = Mock()
     with patch("kitt.remote.migration.shutil.which", return_value="/usr/bin/criu"):
+        assert live_migration_supported()[0] is False
         with pytest.raises(RuntimeError, match="validated checkpoint/restore backend"):
             migrate_worker(
                 source_id="source", target_id="target", workspace_id="ws", mode="live",

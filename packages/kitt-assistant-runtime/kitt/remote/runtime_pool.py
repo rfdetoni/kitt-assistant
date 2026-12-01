@@ -46,6 +46,11 @@ def provision_best_worker(rpc, params):
     if type(park_seconds) is not int or not 0 <= park_seconds <= 15:
         raise ValueError("park_seconds must be an integer in 0..15")
     requested = _resources(params.get("resources", {}))
+    sandbox_class = params.get("sandbox_class")
+    if sandbox_class is not None and sandbox_class not in ("container", "gvisor"):
+        raise ValueError("invalid requested sandbox class")
+    if sandbox_class == "gvisor" and requested[3]:
+        raise ValueError("gVisor worker does not support GPU requests")
     minimum_vram = params["resources"].get("gpu_min_free_bytes", 0)
     if type(minimum_vram) is not int or not 0 <= minimum_vram <= 1024 ** 4 or (minimum_vram and not requested[3]):
         raise ValueError("invalid minimum per-GPU VRAM")
@@ -94,6 +99,8 @@ def provision_best_worker(rpc, params):
             if report.get("available") is False and report.get("state") == "BUSY":
                 return _BUSY
             if not isinstance(policy, dict) or policy.get("image") != image:
+                return None
+            if sandbox_class is not None and policy.get("sandbox_class", "container") != sandbox_class:
                 return None
             capacity = _resources(policy)
         except (ValueError, RuntimeError, OSError):
@@ -174,6 +181,7 @@ def provision_best_worker(rpc, params):
         "gpu_min_free_bytes": minimum_vram, "agent_execute": allow_agent_execution,
         "transport_zstd": transport_zstd,
         **({"gpu_vendor": selected_vendor} if capacity[3] else {}),
+        **({"sandbox_class": sandbox_class} if sandbox_class is not None else {}),
     }
     result = rpc.dispatch("runtime.provision", {
         "conversation_id": conversation, "backend": "REMOTE", "config": config,
