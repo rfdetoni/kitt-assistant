@@ -1,5 +1,11 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.51 — Agent CLI 1.0.1 context budgeting
+
+- Lock the runtime dependency and both CI checkouts to Agent CLI 1.0.1 at immutable main SHA `930f933ab13f4a1f0fdd9b8df595d3b2075240b9`.
+- Raise the minimum supported Agent CLI version to 1.0.1.
+- No Protocol or Rust/HUD dependency pins changed. [Release notes](docs/RELEASE_RUNTIME_0.4.51.md).
+
 ## Runtime 0.4.50 — Agent CLI 1.0.0 architecture release
 
 - Move the runtime dependency range to `kitt-agent-cli>=1.0.0,<2` and lock immutable Agent main SHA `f8e6c6ee8358bbf86d12c13f764964c0538e528c`.
