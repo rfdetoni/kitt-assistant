@@ -7,7 +7,8 @@ import re
 import threading
 import time
 
-from kitt.runtime.conversation_runtime import RemoteRuntimeDriver, _remote_endpoint, _runtime_id
+from kitt.runtime.conversation_runtime import RemoteRuntimeDriver
+from kitt.runtime.remote_endpoint import validate_remote_endpoint, validate_runtime_id
 
 _RESOURCE_KEYS = ("cpu_millis", "memory_bytes", "pids_limit", "gpu_count")
 _BOUNDS = ((10, 256000), (16 * 1024 * 1024, 1024 ** 4), (16, 65536), (0, 16))
@@ -60,8 +61,8 @@ def provision_best_worker(rpc, params):
     for node in nodes:
         if not isinstance(node, dict) or set(node) - {"endpoint", "runtime_id", "token_env"}:
             raise ValueError("worker configuration accepts endpoint, runtime_id and token_env")
-        endpoint, _ = _remote_endpoint(str(node.get("endpoint") or ""))
-        rid = _runtime_id(str(node.get("runtime_id") or ""))
+        endpoint, _ = validate_remote_endpoint(str(node.get("endpoint") or ""))
+        rid = validate_runtime_id(str(node.get("runtime_id") or ""))
         token_env = node.get("token_env", "KITT_REMOTE_RUNTIME_TOKEN")
         if not isinstance(token_env, str) or not re.fullmatch(r"KITT_REMOTE_RUNTIME_TOKEN(?:_[A-Z0-9_]{1,64})?", token_env):
             raise ValueError("invalid worker token environment reference")
