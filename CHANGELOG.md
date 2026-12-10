@@ -1,5 +1,13 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.50 — Agent CLI 1.0.0 architecture release
+
+- Move the runtime dependency range to `kitt-agent-cli>=1.0.0,<2` and lock immutable Agent main SHA `f8e6c6ee8358bbf86d12c13f764964c0538e528c`.
+- Align both Agent source checkouts in CI with the same SHA.
+- Protocol and other Rust/HUD dependency pins remain unchanged. [Release notes](docs/RELEASE_RUNTIME_0.4.50.md).
+
+# Changelog — K.I.T.T. Assistant
+
 ## Runtime 0.4.46 — Agent isolated worktree compatibility
 
 - Pin Agent CLI 0.89.4 at `eaa4f198a14c24356c4d0578e9d41f54466c533b`, aligning runtime dependency, Python uv lock, and both immutable CI checkouts.
