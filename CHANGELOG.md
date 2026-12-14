@@ -1,5 +1,10 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.53 — Agent CLI 1.0.2 module path alignment
+
+- Update daemon and test references from `kitt.cli.main`, `kitt.core.runtime`, and `kitt.core.logging` to Agent CLI 1.0.2 `kitt.interface.cli.main`, `kitt.composition.runtime`, and `kitt.adapters.observability.logging`.
+- Bump Runtime to 0.4.53 and synchronize uv lock metadata. [Release notes](docs/RELEASE_RUNTIME_0.4.53.md).
+
 ## Runtime 0.4.52 — Agent CLI 1.0.2 lean runtime
 
 - Lock the runtime dependency and both CI checkouts to Agent CLI 1.0.2 at immutable main SHA `92b96b5af1649fec68ba5b16b09eaf2d82f18a15`.

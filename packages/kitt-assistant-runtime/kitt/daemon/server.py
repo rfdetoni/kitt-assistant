@@ -19,8 +19,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Set
 
 from kitt import DAEMON_PROTOCOL_VERSION
-from kitt.core.runtime import KittRuntime
-from kitt.core.logging import configure_logging, debug_event
+from kitt.composition.runtime import KittRuntime
+from kitt.adapters.observability.logging import configure_logging, debug_event
 from kitt.core.turn_command import TurnCommand
 from kitt.daemon.protocol import DaemonEvent, decode_line, encode_message
 from kitt.daemon.redaction import sanitize_public_event_payload

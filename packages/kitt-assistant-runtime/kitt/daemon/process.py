@@ -276,7 +276,7 @@ def start_daemon_detached(workspace: str, timeout_seconds: float = 45.0) -> Dict
     cmd = [
         str(executable),
         "-m",
-        "kitt.cli.main",
+        "kitt.interface.cli.main",
         "--root",
         root,
         "daemon",

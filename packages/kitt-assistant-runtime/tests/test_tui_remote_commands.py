@@ -7,7 +7,7 @@ from unittest.mock import patch
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
-from kitt.core.runtime import KittRuntime
+from kitt.composition.runtime import KittRuntime
 from kitt.core.runtime_config import RuntimeConfig
 from kitt.interface.tui.app import KittUIApp
 from kitt.interface.tui.commands import CommandRegistry

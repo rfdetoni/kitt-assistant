@@ -121,7 +121,7 @@ class DaemonProcessBootstrapTests(unittest.TestCase):
         cmd = popen.call_args.args[0]
         kwargs = popen.call_args.kwargs
         self.assertEqual(cmd, [
-            sys.executable, "-m", "kitt.cli.main", "--root",
+            sys.executable, "-m", "kitt.interface.cli.main", "--root",
             str(Path(temp).resolve()), "daemon", "run",
         ])
         self.assertEqual(kwargs["cwd"], str(Path(temp)))
