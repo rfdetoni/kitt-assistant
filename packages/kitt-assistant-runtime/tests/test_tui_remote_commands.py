@@ -9,8 +9,8 @@ from prompt_toolkit.output import DummyOutput
 
 from kitt.core.runtime import KittRuntime
 from kitt.core.runtime_config import RuntimeConfig
-from kitt.ui.app import KittUIApp
-from kitt.ui.commands import CommandRegistry
+from kitt.interface.tui.app import KittUIApp
+from kitt.interface.tui.commands import CommandRegistry
 
 
 class TestTUIRemoteCommands(unittest.IsolatedAsyncioTestCase):
