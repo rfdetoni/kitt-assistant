@@ -1,5 +1,11 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.54 — Agent CLI 1.1.0
+
+- Lock the runtime dependency, `uv.lock`, and both CI checkouts to Agent CLI 1.1.0 at immutable main SHA `39e1653d2266d934331d263e5084be0efd671276`.
+- Raise the minimum supported Agent CLI version to `1.1.0` (`kitt-agent-cli>=1.1.0,<2`) and bump Runtime to `0.4.54`.
+- No Protocol or Rust/HUD dependency pins changed. [Release notes](docs/RELEASE_RUNTIME_0.4.54.md).
+
 ## Runtime 0.4.53 — Agent CLI 1.0.2 module path alignment
 
 - Update daemon and test references from `kitt.cli.main`, `kitt.core.runtime`, and `kitt.core.logging` to Agent CLI 1.0.2 `kitt.interface.cli.main`, `kitt.composition.runtime`, and `kitt.adapters.observability.logging`.
