@@ -38,12 +38,6 @@
 - Align both Agent source checkouts in CI with the same SHA.
 - Protocol and other Rust/HUD dependency pins remain unchanged. [Release notes](docs/RELEASE_RUNTIME_0.4.50.md).
 
-# Changelog — K.I.T.T. Assistant
-
-## Runtime 0.4.56 — Agent CLI 2.0.0
-
-- Update the runtime dependency, lock and CI pins to Agent CLI 2.0.0 at `7cf9cf396247c2691f3e867eb841d77bf08347a2`.
-
 ## Runtime 0.4.46 — Agent isolated worktree compatibility
 
 - Pin Agent CLI 0.89.4 at `eaa4f198a14c24356c4d0578e9d41f54466c533b`, aligning runtime dependency, Python uv lock, and both immutable CI checkouts.
