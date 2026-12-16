@@ -1,5 +1,10 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.55 — Agent CLI 1.1.1
+
+- Align runtime dependency, uv lock and both CI checkouts with Agent CLI 1.1.1 at immutable main SHA `7645ea01b31233bc03d2a1c08475ef6c032bc194`.
+- Preserve native, HUD and Protocol pins. [Release notes](docs/RELEASE_RUNTIME_0.4.55.md).
+
 ## Runtime 0.4.54 — Agent CLI 1.1.0
 
 - Lock the runtime dependency, `uv.lock`, and both CI checkouts to Agent CLI 1.1.0 at immutable main SHA `39e1653d2266d934331d263e5084be0efd671276`.
