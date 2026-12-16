@@ -1,5 +1,9 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.56 — Agent CLI 2.0.0
+
+- Update the runtime dependency, lock and CI pins to Agent CLI 2.0.0 at `7cf9cf396247c2691f3e867eb841d77bf08347a2`.
+
 ## Runtime 0.4.55 — Agent CLI 1.1.1
 
 - Align runtime dependency, uv lock and both CI checkouts with Agent CLI 1.1.1 at immutable main SHA `7645ea01b31233bc03d2a1c08475ef6c032bc194`.
@@ -35,6 +39,10 @@
 - Protocol and other Rust/HUD dependency pins remain unchanged. [Release notes](docs/RELEASE_RUNTIME_0.4.50.md).
 
 # Changelog — K.I.T.T. Assistant
+
+## Runtime 0.4.56 — Agent CLI 2.0.0
+
+- Update the runtime dependency, lock and CI pins to Agent CLI 2.0.0 at `7cf9cf396247c2691f3e867eb841d77bf08347a2`.
 
 ## Runtime 0.4.46 — Agent isolated worktree compatibility
 

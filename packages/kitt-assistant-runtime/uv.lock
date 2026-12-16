@@ -13,8 +13,8 @@ wheels = [
 
 [[package]]
 name = "kitt-agent-cli"
-version = "1.1.1"
-source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?branch=main#7645ea01b31233bc03d2a1c08475ef6c032bc194" }
+version = "2.0.0"
+source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?branch=main#7cf9cf396247c2691f3e867eb841d77bf08347a2" }
 dependencies = [
     { name = "defusedxml" },
     { name = "kitt-protocol" },
@@ -23,7 +23,7 @@ dependencies = [
 
 [[package]]
 name = "kitt-assistant-runtime"
-version = "0.4.55"
+version = "0.4.56"
 source = { editable = "." }
 dependencies = [
     { name = "kitt-agent-cli" },
