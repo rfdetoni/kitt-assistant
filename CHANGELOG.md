@@ -1,5 +1,9 @@
 # Changelog — K.I.T.T. Assistant
 
+## Runtime 0.4.58 — Agent CLI 2.1.0
+
+- Align runtime dependency, lock and CI pins with Agent CLI 2.1.0 at `1e58f937373b9c4799691902fddca9d9aef635d1`.
+
 ## Runtime 0.4.57 — Agent CLI 2.0.1
 
 - Align runtime dependency, lock and CI pins with Agent CLI 2.0.1 at `a467ecef52dbb858b9e61ca052c42d370ebe469a`.
