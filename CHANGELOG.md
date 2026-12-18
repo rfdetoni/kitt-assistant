@@ -1,3 +1,7 @@
+# 0.4.61
+
+- Align runtime and component locks with Agent CLI 2.1.3 and the latest Protocol main.
+
 # Changelog — K.I.T.T. Assistant
 
 ## Runtime 0.4.60 — Agent CLI 2.1.2

@@ -52,14 +52,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-agent-cli
-          ref: c39e4529fe9f29ffc7db8c1e6d77e53e5266351e
+          ref: 48375ed841c20c10eeec339647d3d11e217d9940
           path: kitt-agent-cli
           persist-credentials: false
       - name: Checkout protocol dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-protocol
-          ref: 2cb05bb03e54eb2dc5f81bf151edcbd207ff194e
+          ref: fd5fa230a4f78b3fed7b62a95a73b179ae33aee4
           path: kitt-protocol
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -115,14 +115,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-agent-cli
-          ref: c39e4529fe9f29ffc7db8c1e6d77e53e5266351e
+          ref: 48375ed841c20c10eeec339647d3d11e217d9940
           path: kitt-agent-cli
           persist-credentials: false
       - name: Checkout protocol dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-protocol
-          ref: 2cb05bb03e54eb2dc5f81bf151edcbd207ff194e
+          ref: fd5fa230a4f78b3fed7b62a95a73b179ae33aee4
           path: kitt-protocol
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0

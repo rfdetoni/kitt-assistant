@@ -1596,7 +1596,7 @@ dependencies = [
 [[package]]
 name = "kitt-protocol"
 version = "0.14.4"
-source = "git+https://github.com/rfdetoni/kitt-protocol?branch=main#2cb05bb03e54eb2dc5f81bf151edcbd207ff194e"
+source = "git+https://github.com/rfdetoni/kitt-protocol?branch=main#fd5fa230a4f78b3fed7b62a95a73b179ae33aee4"
 dependencies = [
  "serde",
  "serde_json",
