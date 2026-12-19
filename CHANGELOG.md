@@ -1,3 +1,7 @@
+# 0.4.63
+
+- Synchronize Agent CLI 2.2.1 installer release at `df1d5d429cf4f58cd1802d61eefc001e6f30d7e6`.
+
 # 0.4.62
 
 - Align runtime dependency, lock and CI pins with Agent CLI 2.2.0 at `4ef890d7931cd995f12cc5d7c6d162fd6ba3e001`.
