@@ -1,3 +1,7 @@
+## 0.4.65 — Agent CLI 2.4.0 compatibility
+
+- Synchronize Agent CLI runtime, dependency and CI pins.
+
 # 0.4.64
 
 - Synchronize Agent CLI 2.3.0 at `801e7faf48b78567cb794cf77412db18bc639249` (bounded adaptive model decisions).
