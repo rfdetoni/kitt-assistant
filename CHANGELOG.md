@@ -1,3 +1,7 @@
+## 0.4.71 — Agent CLI 2.5.5 compatibility
+
+- Test and lock the runtime against Agent CLI 2.5.5.
+
 ## 0.4.70 — Agent CLI 2.5.4 compatibility
 
 - Synchronize the runtime and CI pins with Agent CLI 2.5.4.
