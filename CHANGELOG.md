@@ -1,3 +1,7 @@
+## 0.4.72 — Agent CLI 2.5.6 compatibility
+
+- Test and lock the runtime against Agent CLI 2.5.6.
+
 ## 0.4.71 — Agent CLI 2.5.5 compatibility
 
 - Test and lock the runtime against Agent CLI 2.5.5.
