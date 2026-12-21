@@ -1,3 +1,7 @@
+## 0.4.70 — Agent CLI 2.5.4 compatibility
+
+- Synchronize the runtime and CI pins with Agent CLI 2.5.4.
+
 ## 0.4.69 — Agent CLI 2.5.3 compatibility
 
 - Synchronize the runtime and CI pins with Agent CLI 2.5.3.
