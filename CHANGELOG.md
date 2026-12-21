@@ -1,3 +1,7 @@
+## 0.4.69 — Agent CLI 2.5.3 compatibility
+
+- Synchronize the runtime and CI pins with Agent CLI 2.5.3.
+
 ## 0.4.68 — Agent CLI 2.5.2 compatibility
 
 - Synchronize the runtime and CI pins with the Agent CLI role-aware worker routing.
