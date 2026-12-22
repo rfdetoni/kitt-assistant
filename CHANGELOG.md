@@ -1,3 +1,8 @@
+## 0.4.79 — Agent CLI 2.7.4 compatibility
+
+- Synchronize exact Agent CLI 2.7.4 revision and locked dependencies.
+- Acknowledge approved package-manager preparation immediately; finish the isolated action through the durable goal without blocking the approval RPC.
+
 ## 0.4.78 — Agent CLI 2.7.3 compatibility
 
 - Synchronize exact Agent CLI 2.7.3 revision and locked dependencies.

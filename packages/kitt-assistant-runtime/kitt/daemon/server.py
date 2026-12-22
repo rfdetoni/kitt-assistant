@@ -118,6 +118,7 @@ class DaemonServer:
         self._active_turns: Dict[str, str] = {}
         self._cancelled_turns: set[str] = set()
         self._direct_pending: Dict[str, dict[str, Any]] = {}
+        self._goal_preparations: dict[asyncio.Task, tuple[Any, str]] = {}
         self._instance_lock_fd = None
         self._cortex = None  # Open only on the first authenticated Cortex request.
         self._blocking_executor = ThreadPoolExecutor(
@@ -373,6 +374,16 @@ class DaemonServer:
                 except Exception:
                     pass
             self._runtime_event_unsubscribers.clear()
+            # Dependency preparation can outlive its approval RPC. Cancel
+            # cooperatively before closing the workspace database/runtime.
+            preparations = dict(self._goal_preparations)
+            for rt, turn_id in preparations.values():
+                rt.processor.cancellation_registry.cancel(turn_id)
+            if preparations:
+                _, pending = await asyncio.wait(preparations, timeout=5.0)
+                if pending:
+                    shutdown_failed = True
+                    logger.error("Approved preparations still stopping: %d", len(pending))
             for rt in list(self._runtimes.values()):
                 try:
                     await rt.aclose()
@@ -1197,6 +1208,30 @@ class DaemonServer:
             "error": last_error or "Git diff unavailable",
         }
 
+    async def _run_approved_preparation(self, rt, grant, goal_id: str) -> None:
+        # The grant is already issued, but only continue_turn may consume it.
+        # The existing automatic contract observes its durable terminal state.
+        try:
+            resolution = await asyncio.to_thread(resolve_goal_approval, rt, grant)
+            logger.info("project preparation finished turn=%s success=%s",
+                        grant.turn_id, resolution.success)
+            if not resolution.handled:
+                rt.goals.block_waiting_contract(
+                    goal_id, "Approved preparation could not be resumed",
+                    conversation_id=grant.conversation_id,
+                )
+        except Exception:
+            logger.exception("Approved preparation failed turn=%s", grant.turn_id)
+            rt.goals.block_waiting_contract(
+                goal_id, "Approved dependency preparation failed; inspect execution logs",
+                conversation_id=grant.conversation_id,
+            )
+
+    def _goal_preparation_done(self, task: asyncio.Task) -> None:
+        self._goal_preparations.pop(task, None)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.error("Dependency preparation task exited unexpectedly: %s", type(error).__name__)
+
     async def _approval_action(
         self,
         rt,
@@ -1238,6 +1273,19 @@ class DaemonServer:
                 raise RuntimeError("Approval could not be granted; it may have changed concurrently")
             # GOAL-owned approvals resume the durable contract item, not a
             # standalone foreground turn. Keep the grant nonce daemon-local.
+            if goal_id and item.get("tool_name") == "project.prepare":
+                # A dependency download and offline check may each take up
+                # to four minutes. Acknowledge the exact human decision now;
+                # completion remains a separate durable goal outcome.
+                task = asyncio.create_task(self._run_approved_preparation(rt, grant, goal_id))
+                self._goal_preparations[task] = (rt, str(grant.turn_id))
+                task.add_done_callback(self._goal_preparation_done)
+                logger.info("project preparation accepted turn=%s approval=%s", grant.turn_id, approval_id)
+                return {
+                    "approval_id": approval_id, "session_id": sid,
+                    "turn_id": item["turn_id"], "decision": "approved",
+                    "goal_id": goal_id, "execution_status": "running",
+                }
             if goal_id:
                 resolution = await asyncio.to_thread(
                     resolve_goal_approval,
