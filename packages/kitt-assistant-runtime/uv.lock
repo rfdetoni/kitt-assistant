@@ -23,7 +23,7 @@ wheels = [
 [[package]]
 name = "kitt-agent-cli"
 version = "2.7.3"
-source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=1923c019eb7b056a867dcb29c167e26f0bc30b6c#1923c019eb7b056a867dcb29c167e26f0bc30b6c" }
+source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=a41e063e50336759eaf7fb7e63ce3da6d98b495c#a41e063e50336759eaf7fb7e63ce3da6d98b495c" }
 dependencies = [
     { name = "defusedxml" },
     { name = "kitt-protocol" },
@@ -40,7 +40,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "kitt-agent-cli", git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=1923c019eb7b056a867dcb29c167e26f0bc30b6c" }]
+requires-dist = [{ name = "kitt-agent-cli", git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=a41e063e50336759eaf7fb7e63ce3da6d98b495c" }]
 
 [[package]]
 name = "kitt-protocol"
