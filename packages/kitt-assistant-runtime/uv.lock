@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 
 [[package]]
@@ -22,8 +22,8 @@ wheels = [
 
 [[package]]
 name = "kitt-agent-cli"
-version = "2.6.0"
-source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?branch=main#ee59a8350ed8997ffa8be5fe9a813f3d9f49bdde" }
+version = "2.7.0"
+source = { git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=2ee3fb38372a9362ea7620e1b67243391f652f5a#2ee3fb38372a9362ea7620e1b67243391f652f5a" }
 dependencies = [
     { name = "defusedxml" },
     { name = "kitt-protocol" },
@@ -33,19 +33,19 @@ dependencies = [
 
 [[package]]
 name = "kitt-assistant-runtime"
-version = "0.4.74"
+version = "0.4.75"
 source = { editable = "." }
 dependencies = [
     { name = "kitt-agent-cli" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "kitt-agent-cli", git = "https://github.com/rfdetoni/kitt-agent-cli.git?branch=main" }]
+requires-dist = [{ name = "kitt-agent-cli", git = "https://github.com/rfdetoni/kitt-agent-cli.git?rev=2ee3fb38372a9362ea7620e1b67243391f652f5a" }]
 
 [[package]]
 name = "kitt-protocol"
 version = "0.14.4"
-source = { git = "https://github.com/rfdetoni/kitt-protocol.git?subdirectory=sdk%2Fpython#fd5fa230a4f78b3fed7b62a95a73b179ae33aee4" }
+source = { git = "https://github.com/rfdetoni/kitt-protocol.git?subdirectory=sdk%2Fpython&rev=fd5fa230a4f78b3fed7b62a95a73b179ae33aee4#fd5fa230a4f78b3fed7b62a95a73b179ae33aee4" }
 
 [[package]]
 name = "prompt-toolkit"

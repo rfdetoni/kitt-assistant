@@ -42,13 +42,14 @@ def test_agent_cli_lock_checkout_and_python_dependency_agree():
     lock = tomllib.loads((package_dir / "uv.lock").read_text(encoding="utf-8"))
     agent = next(item for item in lock["package"] if item["name"] == "kitt-agent-cli")
     match = re.fullmatch(
-        r"https://github\.com/rfdetoni/kitt-agent-cli\.git\?branch=main#([0-9a-f]{40})",
+        r"https://github\.com/rfdetoni/kitt-agent-cli\.git\?rev=([0-9a-f]{40})#\1",
         agent["source"]["git"],
     )
-    assert match, "Agent CLI lock must use a pinned main SHA"
+    assert match, "Agent CLI lock must use the same immutable SHA as its source revision"
     sha = match.group(1)
 
     project = tomllib.loads((package_dir / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["tool"]["uv"]["sources"]["kitt-agent-cli"]["rev"] == sha
     next_major = int(agent["version"].split(".", 1)[0]) + 1
     assert f"kitt-agent-cli>={agent['version']},<{next_major}" in project["project"]["dependencies"]
     assistant = next(item for item in lock["package"] if item["name"] == "kitt-assistant-runtime")
