@@ -21,6 +21,7 @@ from typing import Any, Dict, Optional, Set
 from kitt import DAEMON_PROTOCOL_VERSION
 from kitt.composition.runtime import KittRuntime
 from kitt.adapters.observability.logging import configure_logging, debug_event
+from kitt.core.tool_approval import approval_display_arguments
 from kitt.core.turn_command import TurnCommand
 from kitt.daemon.protocol import DaemonEvent, decode_line, encode_message
 from kitt.daemon.redaction import sanitize_public_event_payload
@@ -932,7 +933,9 @@ class DaemonServer:
                     "risk_level": row["risk_level"],
                     "requested_at": float(row["requested_at"] or 0),
                     "expires_at": float(row["expires_at"] or 0),
-                    "arguments": self._safe_json_preview(arguments),
+                    "arguments": self._safe_json_preview(approval_display_arguments(
+                        row["tool_name"], arguments, row["arguments_hash"],
+                    )),
                     "affected_paths": [str(p) for p in affected_paths[:100]],
                 }
             )

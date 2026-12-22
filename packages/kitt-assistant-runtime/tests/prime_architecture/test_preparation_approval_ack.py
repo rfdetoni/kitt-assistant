@@ -58,3 +58,38 @@ class TestPreparationApprovalAck(unittest.IsolatedAsyncioTestCase):
                 if server._goal_preparations:
                     await asyncio.gather(*tuple(server._goal_preparations), return_exceptions=True)
                 server._blocking_executor.shutdown(wait=True)
+
+    async def test_pending_list_exposes_bound_preparation_not_replay_envelope(self):
+        import json
+        from contextlib import nullcontext
+        from kitt.tools.policy_engine import PolicyEngine
+
+        with tempfile.TemporaryDirectory() as root:
+            server = DaemonServer(workspace_root=root)
+            args = {"toolchain": "maven", "project": "pom.xml", "cache": ".cache",
+                    "argv": ["mvn", "dependency:go-offline"], "offline_argv": ["mvn", "-o", "test"],
+                    "network": True}
+            digest = PolicyEngine.generate_action_hash("project.prepare", args)
+            row = {
+                "approval_id": "request", "conversation_id": "session", "turn_id": "turn",
+                "workspace_id": "workspace", "action_hash": digest, "arguments_hash": digest,
+                "tool_name": "project.prepare", "risk_level": "MEDIUM", "requested_at": 1,
+                "expires_at": 0, "normalized_args_json": json.dumps({
+                    "operation": "project.prepare", "arguments": args,
+                }), "affected_paths_json": "[]", "security_context_json": "{}",
+            }
+            conn = SimpleNamespace(execute=lambda *_args: SimpleNamespace(fetchall=lambda: [row]))
+            rt = SimpleNamespace(workspace_id="workspace", database=SimpleNamespace(
+                get_connection=lambda: nullcontext(conn)))
+            try:
+                with patch.object(server, "_prune_direct_pending"):
+                    [item] = server._approval_payloads(rt)
+                    self.assertEqual(item["tool_name"], "project.prepare")
+                    self.assertEqual(item["arguments"], args)
+                    row["normalized_args_json"] = json.dumps({
+                        "operation": "project.prepare", "arguments": {**args, "network": False},
+                    })
+                    [item] = server._approval_payloads(rt)
+                    self.assertEqual(item["arguments"], {})
+            finally:
+                server._blocking_executor.shutdown(wait=True)

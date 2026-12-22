@@ -1,3 +1,8 @@
+## 0.4.81 — exact Agent CLI 2.7.6 approval
+
+- Present the authenticated payload in pending approval listings rather than the runtime replay envelope.
+- Synchronize the Agent CLI revision and lock.
+
 ## 0.4.80 — Agent CLI 2.7.5 compatibility
 
 - Synchronize the Agent CLI continuation and dependency recovery fixes and locked dependencies.
