@@ -1,3 +1,7 @@
+## 0.4.76 — Agent CLI 2.7.1 compatibility
+
+- Synchronize exact Agent CLI 2.7.1 revision and locked dependencies.
+
 ## 0.4.75 — Agent CLI 2.7.0 compatibility
 
 - Test and lock the runtime against Agent CLI 2.7.0.
