@@ -24,4 +24,4 @@ namespaces = true
 testpaths = ["tests"]
 
 [tool.uv.sources]
-kitt-agent-cli = { git = "https://github.com/rfdetoni/kitt-agent-cli.git", rev = "c50f6e1a8f39f09a0c7250f18b12e97bc6a7c2b1" }
+kitt-agent-cli = { git = "https://github.com/rfdetoni/kitt-agent-cli.git", rev = "645cb97662bfb31fb79dd1494c0ca3ed1969ea9a" }
