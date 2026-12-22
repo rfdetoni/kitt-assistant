@@ -1,3 +1,7 @@
+## 0.4.82 — Agent CLI 2.8.0 compatibility
+
+- Synchronize immutable Agent revision and lock with persistent adaptive harness release.
+
 ## 0.4.81 — exact Agent CLI 2.7.6 approval
 
 - Present the authenticated payload in pending approval listings rather than the runtime replay envelope.
