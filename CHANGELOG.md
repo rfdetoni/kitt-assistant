@@ -1,3 +1,7 @@
+## 0.4.78 — Agent CLI 2.7.3 compatibility
+
+- Synchronize exact Agent CLI 2.7.3 revision and locked dependencies.
+
 ## 0.4.77 — Agent CLI 2.7.2 compatibility
 
 - Synchronize exact Agent CLI 2.7.2 revision and locked dependencies.
