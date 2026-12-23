@@ -1,5 +1,9 @@
 ## 0.4.82 — Agent CLI 2.8.0 compatibility
 
+## 0.4.83 — synchronize Agent CLI 2.9.0
+
+- Pin the verified Agent release and refresh the dependency lock.
+
 - Synchronize immutable Agent revision and lock with persistent adaptive harness release.
 
 ## 0.4.81 — exact Agent CLI 2.7.6 approval
