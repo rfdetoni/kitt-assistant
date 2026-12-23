@@ -1,3 +1,7 @@
+## 0.4.85 — synchronize Agent CLI 2.9.2
+
+- Pin the small-model stability and bounded repair release.
+
 ## 0.4.84 — synchronize Agent CLI 2.9.1
 
 - Refresh exact Agent source and runtime dependency lock for the shell and benchmark corrections.
