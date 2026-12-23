@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-agent-cli
-          ref: 297f4a444182816b8bcc884c0f55cfac660c9c76
+          ref: 2a643657409f929d46fffcc2838b963208f013e3
           path: kitt-agent-cli
           persist-credentials: false
       - name: Checkout protocol dependency
@@ -115,7 +115,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: rfdetoni/kitt-agent-cli
-          ref: 297f4a444182816b8bcc884c0f55cfac660c9c76
+          ref: 2a643657409f929d46fffcc2838b963208f013e3
           path: kitt-agent-cli
           persist-credentials: false
       - name: Checkout protocol dependency
