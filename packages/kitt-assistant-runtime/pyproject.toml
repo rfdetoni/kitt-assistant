@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kitt-assistant-runtime"
-version = "0.4.89"
+version = "0.4.90"
 description = "K.I.T.T. Python assistant daemon and remote runtime"
 requires-python = ">=3.14"
 license = {text = "MIT"}
-dependencies = ["kitt-agent-cli>=2.9.6,<3"]
+dependencies = ["kitt-agent-cli>=2.9.7,<3"]
 
 [project.scripts]
 kitt-cortex = "kitt.cortex.cli:main"
@@ -24,4 +24,4 @@ namespaces = true
 testpaths = ["tests"]
 
 [tool.uv.sources]
-kitt-agent-cli = { git = "https://github.com/rfdetoni/kitt-agent-cli.git", rev = "d87b9734c1c0fe3427b892b330750fb83492da3d" }
+kitt-agent-cli = { git = "https://github.com/rfdetoni/kitt-agent-cli.git", rev = "580eaf793490705ee0ae4f37e9bee51727c7b187" }
