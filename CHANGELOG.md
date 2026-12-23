@@ -1,3 +1,7 @@
+## 0.4.84 — synchronize Agent CLI 2.9.1
+
+- Refresh exact Agent source and runtime dependency lock for the shell and benchmark corrections.
+
 ## 0.4.82 — Agent CLI 2.8.0 compatibility
 
 ## 0.4.83 — synchronize Agent CLI 2.9.0
