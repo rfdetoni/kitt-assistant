@@ -1,3 +1,7 @@
+## 0.4.87 — synchronize Agent CLI 2.9.4
+
+- Pin the shell status, environment and external-read reliability correction.
+
 ## 0.4.86 — synchronize Agent CLI 2.9.3
 
 - Pin portable regression-gate correction.
