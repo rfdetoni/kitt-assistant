@@ -109,3 +109,60 @@ negotiation. Request wire/decoded limits remain 64 KiB at the worker;
 response limits remain 1 MiB. Unknown-size, truncated, concatenated and
 oversized frames are rejected. There is no retry after a failed request.
 Content-addressed blobs continue to use identity streaming.
+
+
+## Substrate-inspired bounded activation and migration safety
+
+The local operator's `computer.auto_provision` accepts optional integer
+`park_seconds` (0..15, default 0). After the initial capacity probe, only
+temporary saturation may trigger another capacity probe. Two calls may park
+concurrently; there is no durable queue, background process or retry of
+provision, and the worker's reservation remains authoritative. The time budget
+limits further probes, not the duration of network I/O or provisioning.
+
+Workspace migration must confirm the source is paused before exporting the
+authoritative snapshot. A warm request still uses filesystem state, not
+process RAM. Live migration remains disabled even if CRIU is installed until a
+real checkpoint/restore backend is validated. Once routing cutover has been
+attempted, an ambiguous result requires operator recovery rather than target
+termination. The helper alone does not establish a distributed migration
+transaction or a VM-grade security boundary.
+
+
+## Optional stronger CPU-only sandbox
+
+An operator with a Linux Docker daemon and an independently installed and
+verified gVisor runtime registered as `runsc` can start a dedicated worker
+with `--sandbox-class gvisor`. Provision explicitly requests `--runtime runsc`
+and checks the runtime recorded by Docker after creation. Failure is
+indeterminate and requires operator recovery; it never retries with runc.
+This is not installation or attestation of gVisor. GPU and Podman workers
+cannot select this class. No network or other isolation policy is relaxed.
+
+The worker reports its sandbox class in capacity. Set `sandbox_class: gvisor`
+on the operator's auto-provision request to exclude plain or legacy workers;
+the selected class is carried to provision and cannot override worker policy.
+The existing default remains container isolation. Physical gVisor and
+kernel-compatibility validation is required on the target host.
+
+
+Kata Containers may likewise be selected using `--sandbox-class kata` with
+a trusted operator-managed Docker runtime registered as `kata`. Requests
+explicitly select that runtime and inspect its recorded name. Auto-provision
+requires `sandbox_class: kata` to select only matching workers. Neither
+Kata installation, hardware virtualization availability, the selected
+hypervisor, nor VM-grade attestation is inferred from a runtime name.
+No live snapshots are advertised by this adapter.
+
+
+## Incremental snapshot integrity
+
+The internal v2 snapshot helpers validate the complete workspace-scoped
+manifest, file/chunk sizes and hashes in a private staging directory before
+replacing the destination. A failed validation leaves existing data intact.
+They require exclusive operator access to a quiescent workspace and CAS.
+An interrupted directory swap can leave a sibling restore-backup directory;
+do not retry until the operator reconciles it. This does not change the
+current HTTP v1 snapshot endpoints or enable cross-tenant worker reuse.
+CDC scan state is maintained across input reads; invalid CAS reference
+ledgers stop GC instead of treating all blobs as unreferenced.

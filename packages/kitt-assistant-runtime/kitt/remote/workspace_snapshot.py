@@ -6,8 +6,9 @@ from pathlib import Path, PurePosixPath
 import shutil
 import stat
 import tempfile
-import time
 import zipfile
+import uuid
+import re
 
 from kitt.remote.cas_store import WorkspaceCasStore, cdc_chunk_stream, fixed_chunk_stream
 
@@ -158,12 +159,14 @@ def export_workspace_v2(
             })
     deleted: list[str] = []
     if isinstance(parent_manifest, dict):
+        if parent_manifest.get("workspace_id") != workspace_id or parent_manifest.get("image") != image:
+            raise ValueError("parent snapshot scope or image mismatch")
         parent_files = {
             e["path"] for e in parent_manifest.get("entries", [])
             if isinstance(e, dict) and e.get("kind") == "file" and isinstance(e.get("path"), str)
         }
         deleted = sorted(parent_files - seen_files)
-    snapshot_id = f"snap-{int(time.time() * 1000)}-{hashlib.sha256(image.encode()).hexdigest()[:8]}"
+    snapshot_id = f"snap-{uuid.uuid4().hex}"
     all_digests = [c["sha256"] for e in entries for c in e.get("chunks", [])]
     cas.bind_snapshot(workspace_id, snapshot_id, all_digests)
     return {
@@ -187,34 +190,84 @@ def import_workspace_v2(
     manifest: dict,
     image: str,
 ) -> dict:
-    """Restore a v2 CAS snapshot manifest into workspace and prune deleted paths."""
-    if not isinstance(manifest, dict) or manifest.get("version") != 2 or manifest.get("image") != image:
-        raise ValueError("snapshot image or version mismatch")
-    if workspace.is_symlink():
-        raise ValueError("unsafe workspace symlink")
-    workspace.mkdir(parents=True, exist_ok=True)
-    for rel_str in manifest.get("deleted", []):
-        rel = _safe_name(rel_str)
-        target = workspace.joinpath(*rel.parts)
-        if target.exists() and not target.is_symlink() and target.is_file():
-            target.unlink()
-    restored_files = 0
-    restored_bytes = 0
-    for entry in manifest.get("entries", []):
-        rel = _safe_name(entry["path"])
-        target = workspace.joinpath(*rel.parts)
-        if entry["kind"] == "dir":
-            target.mkdir(parents=True, exist_ok=True)
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        h = hashlib.sha256()
-        with target.open("wb") as out:
-            for chunk_meta in entry.get("chunks", []):
-                data = cas.get_bytes(workspace_id, chunk_meta["sha256"])
-                h.update(data)
-                out.write(data)
-                restored_bytes += len(data)
-        if h.hexdigest() != entry["sha256"]:
-            raise ValueError(f"restored file digest mismatch: {entry['path']}")
-        restored_files += 1
+    """Validate a complete v2 manifest before replacing a quiescent workspace.
+
+    Caller owns exclusive access to the workspace and CAS during restore.
+    An interrupted directory swap retains the previous tree for recovery.
+    """
+    if (not isinstance(manifest, dict) or manifest.get("version") != 2
+            or manifest.get("image") != image or manifest.get("workspace_id") != workspace_id):
+        raise ValueError("snapshot scope, image or version mismatch")
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or len(entries) > MAX_ENTRIES:
+        raise ValueError("snapshot entry quota exceeded")
+    workspace = Path(workspace)
+    if workspace.is_symlink() or (workspace.exists() and not workspace.is_dir()):
+        raise ValueError("unsafe workspace destination")
+    workspace.parent.mkdir(parents=True, exist_ok=True)
+    backup = workspace.parent / ("." + workspace.name + ".restore-backup")
+    if backup.exists() or backup.is_symlink():
+        raise RuntimeError("previous snapshot restore requires operator recovery")
+    restored_files = restored_bytes = 0
+    seen: set[str] = set()
+    with tempfile.TemporaryDirectory(prefix=".restore-v2-", dir=workspace.parent) as folder:
+        stage = Path(folder) / "workspace"
+        stage.mkdir(mode=0o700)
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+                raise ValueError("invalid snapshot entry")
+            rel = _safe_name(entry["path"])
+            if str(rel) in seen:
+                raise ValueError("duplicate snapshot entry")
+            seen.add(str(rel))
+            target = stage.joinpath(*rel.parts)
+            if entry.get("kind") == "dir":
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            if entry.get("kind") != "file":
+                raise ValueError("unsupported snapshot entry kind")
+            size = entry.get("size")
+            digest = entry.get("sha256")
+            chunks = entry.get("chunks")
+            if (type(size) is not int or not 0 <= size <= LIMIT - restored_bytes
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or not isinstance(chunks, list) or len(chunks) > 4096):
+                raise ValueError("invalid snapshot file metadata or quota exceeded")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            h = hashlib.sha256()
+            written = 0
+            with target.open("xb") as out:
+                for chunk_meta in chunks:
+                    if not isinstance(chunk_meta, dict):
+                        raise ValueError("invalid snapshot chunk metadata")
+                    chunk_size = chunk_meta.get("size")
+                    if type(chunk_size) is not int or not 1 <= chunk_size <= min(1024 * 1024, size - written):
+                        raise ValueError("invalid snapshot chunk size")
+                    data = cas.get_bytes(workspace_id, chunk_meta.get("sha256"), max_bytes=chunk_size)
+                    if len(data) != chunk_size:
+                        raise ValueError("snapshot chunk size mismatch")
+                    h.update(data)
+                    out.write(data)
+                    written += len(data)
+            if written != size or h.hexdigest() != digest:
+                raise ValueError("restored file digest or size mismatch")
+            restored_files += 1
+            restored_bytes += written
+        if type(manifest.get("total_bytes")) is not int or manifest["total_bytes"] != restored_bytes:
+            raise ValueError("snapshot total size mismatch")
+        # V2 manifests contain the complete tree; omitted paths disappear.
+        # Never use untrusted deleted paths to mutate the live workspace.
+        if workspace.is_symlink() or (workspace.exists() and not workspace.is_dir()):
+            raise ValueError("unsafe workspace destination")
+        had_workspace = workspace.exists()
+        if had_workspace:
+            os.replace(workspace, backup)
+        try:
+            os.replace(stage, workspace)
+        except BaseException:
+            if had_workspace:
+                os.replace(backup, workspace)
+            raise
+        if had_workspace:
+            shutil.rmtree(backup)
     return {"files": restored_files, "bytes": restored_bytes, "snapshot_id": manifest.get("snapshot_id")}

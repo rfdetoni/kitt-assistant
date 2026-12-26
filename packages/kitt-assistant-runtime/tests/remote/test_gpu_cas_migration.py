@@ -233,3 +233,117 @@ def test_10_step_migration_and_criu_gate():
                 cutover_routing=lambda s, t: {}, terminate_source=lambda s: {},
                 terminate_target=lambda t: {},
             )
+
+
+def test_migration_quiesces_before_export_and_preserves_target_on_uncertain_cutover():
+    calls = []
+
+    def pause(source):
+        calls.append("pause")
+        return {"state": "PAUSED"}
+
+    def export(source):
+        calls.append("export")
+        return {"digest": "digest", "size": 1}
+
+    def cutover(source, target):
+        calls.append("cutover")
+        raise TimeoutError("routing outcome unknown")
+
+    with pytest.raises(RuntimeError, match="operator_recovery_required"):
+        migrate_worker(
+            source_id="source", target_id="target", workspace_id="ws", mode="warm",
+            export_snapshot=export, import_snapshot=lambda t, sn: {"ok": True},
+            provision_target=lambda t: {"runtime_id": t},
+            health_check=lambda t: {"ok": True},
+            pause_source=pause, resume_target=lambda t: {"state": "RUNNING"},
+            cutover_routing=cutover,
+            terminate_source=lambda s: calls.append("terminate_source"),
+            terminate_target=lambda t: calls.append("terminate_target"),
+        )
+    assert calls == ["pause", "export", "cutover"]
+
+
+def test_live_migration_rejects_unvalidated_criu_backend():
+    callback = Mock()
+    with patch("kitt.remote.migration.shutil.which", return_value="/usr/bin/criu"):
+        assert live_migration_supported()[0] is False
+        with pytest.raises(RuntimeError, match="validated checkpoint/restore backend"):
+            migrate_worker(
+                source_id="source", target_id="target", workspace_id="ws", mode="live",
+                export_snapshot=callback, import_snapshot=callback,
+                provision_target=callback, health_check=callback,
+                pause_source=callback, resume_target=callback, cutover_routing=callback,
+                terminate_source=callback, terminate_target=callback,
+            )
+    callback.assert_not_called()
+
+
+def test_cdc_boundaries_independent_of_stream_read_size():
+    from io import BytesIO
+    import random
+    from kitt.remote.cas_store import cdc_chunk_stream
+
+    class ShortReader(BytesIO):
+        def read(self, size=-1):
+            return super().read(min(size, 37))
+
+    data = random.Random(12).randbytes(20000)
+    options = {"min_size": 64, "avg_size": 256, "max_size": 1024}
+    full = list(cdc_chunk_stream(BytesIO(data), **options))
+    short = list(cdc_chunk_stream(ShortReader(data), **options))
+    assert full == short
+    assert b"".join(full) == data
+    assert all(64 <= len(chunk) <= 1024 for chunk in full[:-1])
+
+
+def test_snapshot_v2_rejects_corruption_before_touching_workspace(tmp_path):
+    import copy
+    cas = WorkspaceCasStore(tmp_path / "cas")
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    src.mkdir()
+    dst.mkdir()
+    (src / "new").write_bytes(b"new")
+    (dst / "old").write_bytes(b"old")
+    manifest = export_workspace_v2(src, cas, "ws", "image")
+    damaged = copy.deepcopy(manifest)
+    damaged["entries"][0]["sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="digest"):
+        import_workspace_v2(dst, cas, "ws", damaged, "image")
+    assert (dst / "old").read_bytes() == b"old"
+    assert not (dst / "new").exists()
+    with pytest.raises(ValueError, match="scope"):
+        import_workspace_v2(dst, cas, "different", manifest, "image")
+    assert (dst / "old").read_bytes() == b"old"
+    import_workspace_v2(dst, cas, "ws", manifest, "image")
+    assert (dst / "new").read_bytes() == b"new"
+    assert not (dst / "old").exists()
+
+
+def test_snapshot_v2_never_follows_existing_workspace_links(tmp_path):
+    cas = WorkspaceCasStore(tmp_path / "cas")
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    outside = tmp_path / "outside"
+    for path in (src, dst, outside):
+        path.mkdir()
+    (src / "dir").mkdir()
+    (src / "dir" / "file").write_text("new")
+    (outside / "file").write_text("untouched")
+    (dst / "dir").symlink_to(outside, target_is_directory=True)
+    manifest = export_workspace_v2(src, cas, "ws", "image")
+    import_workspace_v2(dst, cas, "ws", manifest, "image")
+    assert (outside / "file").read_text() == "untouched"
+    assert (dst / "dir" / "file").read_text() == "new"
+    assert not (dst / "dir").is_symlink()
+
+
+def test_cas_gc_fails_closed_on_corrupted_reference_ledger(tmp_path):
+    cas = WorkspaceCasStore(tmp_path / "cas")
+    digest, _, _ = cas.put_bytes("ws", b"keep")
+    cas.bind_snapshot("ws", "snap", [digest])
+    (cas.root / "refs.json").write_text("{")
+    with pytest.raises(ValueError):
+        cas.gc("ws")
+    assert cas.has_blob("ws", digest)
